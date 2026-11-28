@@ -94,7 +94,7 @@ func Map(handler func(c fiber.Ctx, account AuthedAccount) error, doesntNeedActiv
 			return c.SendStatus(401)
 		}
 
-		if !authed.Account.Activated && !(len(doesntNeedActivated) > 0 && doesntNeedActivated[0]) {
+		if !authed.Account.Activated && len(authed.Account.TfaMethods) > 0 && !(len(doesntNeedActivated) > 0 && doesntNeedActivated[0]) {
 			return SendError(c, 401, "Account not activated")
 		}
 

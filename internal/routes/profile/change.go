@@ -158,7 +158,7 @@ func ChangePassword(c fiber.Ctx, account helpers.AuthedAccount, queries *databas
 
 	length := utf8.RuneCountInString(body.NewPassword)
 	if !lower || !upper || !digit || !special || length < 8 || length > 64 {
-		return helpers.WrongBody(c)
+		return helpers.SendError(c, 400, "Password does not meet requirements")
 	}
 
 	ctx, cancel := apiutil.GetContext()

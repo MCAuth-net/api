@@ -184,6 +184,18 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 					}, true)),
 				},
 			},
+			"sessions": fiber.Map{
+				apiutil.Limiter: limiter.New(limiter.Config{
+					Max:        5,
+					Expiration: time.Minute,
+				}),
+				fiber.MethodGet: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+					return profile.GetSessions(c, account, queries)
+				}),
+				fiber.MethodDelete: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+					return profile.DeleteSession(c, account, queries)
+				}),
+			},
 		},
 		"client": fiber.Map{
 			apiutil.Limiter: limiter.New(limiter.Config{

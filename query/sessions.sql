@@ -14,3 +14,9 @@ UPDATE sessions SET activated = $2 WHERE token = $1;
 
 -- name: RemoveSession :execrows
 DELETE FROM sessions WHERE token = $1;
+
+-- name: GetSessions :many
+SELECT * FROM sessions WHERE account_id = $1;
+
+-- name: DeleteSession :execrows
+DELETE FROM sessions WHERE id = $1 AND account_id = $2;

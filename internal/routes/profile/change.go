@@ -29,6 +29,10 @@ type ChangeEmailRequest struct {
 }
 
 func ChangeEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries, rdb *redis.Client) error {
+	if !account.Sudo() {
+		return helpers.NeedsSudo(c)
+	}
+
 	body, err := apiutil.ParseBody[ChangeEmailRequest](c)
 	if err != nil {
 		return apiutil.HandleError(c, err)
@@ -87,6 +91,10 @@ type ConfirmEmailRequest struct {
 }
 
 func ConfirmEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries, rdb *redis.Client) error {
+	if !account.Sudo() {
+		return helpers.NeedsSudo(c)
+	}
+
 	body, err := apiutil.ParseBody[ConfirmEmailRequest](c)
 	if err != nil {
 		return apiutil.HandleError(c, err)
@@ -136,6 +144,10 @@ type ChangePasswordRequest struct {
 }
 
 func ChangePassword(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
+	if !account.Sudo() {
+		return helpers.NeedsSudo(c)
+	}
+
 	body, err := apiutil.ParseBody[ChangePasswordRequest](c)
 	if err != nil {
 		return apiutil.HandleError(c, err)

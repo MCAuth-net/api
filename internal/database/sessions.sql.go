@@ -62,6 +62,55 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (p
 	return expires, err
 }
 
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM sessions WHERE id = $1 AND account_id = $2
+`
+
+type DeleteSessionParams struct {
+	ID        int64 `json:"id"`
+	AccountID int64 `json:"account_id"`
+}
+
+func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSession, arg.ID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getSessions = `-- name: GetSessions :many
+SELECT id, account_id, token, ip, agent, expires, activated FROM sessions WHERE account_id = $1
+`
+
+func (q *Queries) GetSessions(ctx context.Context, accountID int64) ([]Session, error) {
+	rows, err := q.db.Query(ctx, getSessions, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Session
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Token,
+			&i.Ip,
+			&i.Agent,
+			&i.Expires,
+			&i.Activated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeSession = `-- name: RemoveSession :execrows
 DELETE FROM sessions WHERE token = $1
 `

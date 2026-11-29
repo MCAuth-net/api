@@ -1,6 +1,6 @@
 module MCAuth-api
 
-go 1.27.4
+go 1.27
 
 require (
 	git.jgj52.dev/JGJ52/apiutil v0.0.0-20261126190509-08dbe80eb2c5

@@ -25,6 +25,7 @@ type Querier interface {
 	DeleteAccount(ctx context.Context, id int64) (int64, error)
 	DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithOwnerParams) (int64, error)
 	DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error)
+	DeleteSessions(ctx context.Context, arg DeleteSessionsParams) (int64, error)
 	Get2FA(ctx context.Context, accountID int64) (string, error)
 	GetAccount(ctx context.Context, id int64) (Account, error)
 	GetAccountByEmail(ctx context.Context, email pgtype.Text) (Account, error)

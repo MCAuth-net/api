@@ -20,3 +20,6 @@ SELECT * FROM sessions WHERE account_id = $1;
 
 -- name: DeleteSession :execrows
 DELETE FROM sessions WHERE id = $1 AND account_id = $2;
+
+-- name: DeleteSessions :execrows
+DELETE FROM sessions WHERE token != $1 AND account_id = $2;

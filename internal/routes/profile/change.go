@@ -192,6 +192,11 @@ func ChangePassword(c fiber.Ctx, account helpers.AuthedAccount, queries *databas
 		return apiutil.HandleError(c, err)
 	}
 
+	_, err = queries.DeleteSessions(ctx, database.DeleteSessionsParams{
+		Token:     account.Token,
+		AccountID: account.Account.ID,
+	})
+
 	_, err = queries.ChangePassword(ctx, database.ChangePasswordParams{
 		ID: account.Account.ID,
 		Password: pgtype.Text{

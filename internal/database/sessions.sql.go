@@ -79,6 +79,23 @@ func (q *Queries) DeleteSession(ctx context.Context, arg DeleteSessionParams) (i
 	return result.RowsAffected(), nil
 }
 
+const deleteSessions = `-- name: DeleteSessions :execrows
+DELETE FROM sessions WHERE token != $1 AND account_id = $2
+`
+
+type DeleteSessionsParams struct {
+	Token     string `json:"token"`
+	AccountID int64  `json:"account_id"`
+}
+
+func (q *Queries) DeleteSessions(ctx context.Context, arg DeleteSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSessions, arg.Token, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSessions = `-- name: GetSessions :many
 SELECT id, account_id, token, ip, agent, expires, activated FROM sessions WHERE account_id = $1
 `

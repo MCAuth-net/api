@@ -79,6 +79,10 @@ func main() {
 		AllowCredentials: true,
 	}))
 
+	app.Get("/", func(c fiber.Ctx) error {
+		return c.SendString("hi")
+	})
+
 	store := redisStorage.NewFromConnection(rdb)
 
 	v1 := app.Group("/v1")

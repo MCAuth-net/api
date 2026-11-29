@@ -58,10 +58,10 @@ func ChangeEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 		String: body.NewEmail,
 		Valid:  body.NewEmail != "",
 	})
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return apiutil.HandleError(c, err)
-	} else if err != nil {
+	if err == nil {
 		return helpers.SendError(c, 403, "Email already exists")
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return apiutil.HandleError(c, err)
 	}
 
 	code, err := helpers.GenerateOTP()

@@ -68,7 +68,7 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 
 				return helpers.SendNoError(c)
 			}),
-			"me":  apiutil.Get(helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error { return profile.GetMe(c, account, queries, rdb) })),
+			"me":  apiutil.Get(helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error { return profile.GetMe(c, account, queries, rdb) }, true)),
 			"pfp": apiutil.Get(helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error { return profile.GetPfp(c, account, queries) })),
 			"change": fiber.Map{
 				apiutil.Limiter: limiter.New(limiter.Config{

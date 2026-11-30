@@ -4,6 +4,8 @@ import (
 	"MCAuth-api/internal/database"
 	"MCAuth-api/internal/helpers"
 	"MCAuth-api/internal/minecraft"
+	"fmt"
+	"time"
 
 	"git.jgj52.dev/JGJ52/apiutil"
 	"github.com/gofiber/fiber/v3"
@@ -41,6 +43,8 @@ func GetMe(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries
 	if err != nil {
 		return apiutil.HandleError(c, err)
 	}
+
+	rdb.Set(ctx, fmt.Sprintf("last:%s", account.Token), time.Now().UnixMilli(), 0)
 
 	return c.JSON(fiber.Map{
 		"id":           account.Account.ID,

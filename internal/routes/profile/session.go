@@ -3,9 +3,12 @@ package profile
 import (
 	"MCAuth-api/internal/database"
 	"MCAuth-api/internal/helpers"
+	"fmt"
 
 	"git.jgj52.dev/JGJ52/apiutil"
 	"github.com/gofiber/fiber/v3"
+	"github.com/oschwald/geoip2-golang/v2"
+	"github.com/redis/go-redis/v9"
 )
 
 type GetSessionsResponse struct {
@@ -16,9 +19,12 @@ type GetSessionsResponse struct {
 	OS             string `json:"os"`
 	OSVersion      string `json:"os_version"`
 	Device         string `json:"device"`
+	Current        bool   `json:"current"`
+	LastUse        int64  `json:"last_use"`
+	Country        string `json:"country"`
 }
 
-func GetSessions(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
+func GetSessions(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries, rdb *redis.Client) error {
 	ctx, cancel := apiutil.GetContext()
 	defer cancel()
 
@@ -27,9 +33,29 @@ func GetSessions(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 		return apiutil.HandleError(c, err)
 	}
 
+	db, openErr := geoip2.Open(apiutil.GetEnv("MAXMIND_COUNTRIES", "GeoLite2-Country.mmdb"))
+	if openErr == nil {
+		defer db.Close()
+	}
+
 	var res = make([]GetSessionsResponse, len(sessions))
 	for i, session := range sessions {
 		info := helpers.ParseUserAgent(session.Agent)
+
+		last, err := rdb.Get(ctx, fmt.Sprintf("last:%s", session.Token)).Int64()
+		if err != nil {
+			return apiutil.HandleError(c, err)
+		}
+
+		var country string
+		if openErr == nil {
+			co, err := db.Country(session.Ip)
+			if err != nil {
+				return apiutil.HandleError(c, err)
+			}
+			country = co.Country.ISOCode
+		}
+
 		res[i] = GetSessionsResponse{
 			ID:             session.ID,
 			IP:             session.Ip.String(),
@@ -38,6 +64,9 @@ func GetSessions(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 			OS:             info.OS,
 			OSVersion:      info.OSVersion,
 			Device:         info.Device,
+			Current:        session.Token == account.Token,
+			LastUse:        last,
+			Country:        country,
 		}
 	}
 	return c.JSON(&res)

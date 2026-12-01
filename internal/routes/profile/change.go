@@ -86,6 +86,53 @@ func ChangeEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 	return helpers.SendNoError(c)
 }
 
+func ResendEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries, rdb *redis.Client) error {
+	if !account.Sudo() {
+		return helpers.NeedsSudo(c)
+	}
+
+	ctx, cancel := apiutil.GetContext()
+	defer cancel()
+
+	raw, err := rdb.GetDel(ctx, fmt.Sprintf("new_email:%d", account.Account.ID)).Result()
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	email := strings.SplitN(raw, ":", 2)[1]
+
+	_, err = queries.GetAccountByEmail(ctx, pgtype.Text{
+		String: email,
+		Valid:  email != "",
+	})
+	if err == nil {
+		return helpers.SendError(c, 403, "Email already exists")
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return apiutil.HandleError(c, err)
+	}
+
+	code, err := helpers.GenerateOTP()
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	err = rdb.Set(ctx, fmt.Sprintf("new_email:%d", account.Account.ID), fmt.Sprintf("%s:%s", code, email), 5*time.Minute).Err()
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	err = apiutil.SendEmail([]string{email}, "Change Email", "change_email_code", map[string]any{
+		"code":      code,
+		"old_email": account.Account.Email.String,
+		"ip":        c.IP(),
+	})
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	return helpers.SendNoError(c)
+}
+
 type ConfirmEmailRequest struct {
 	Code string `json:"code"`
 }

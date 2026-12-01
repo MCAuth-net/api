@@ -83,6 +83,19 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 					fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 						return profile.ChangeEmail(c, account, queries, rdb)
 					}),
+					"reset": fiber.Map{
+						apiutil.Limiter: limiter.New(limiter.Config{
+							Max:        1,
+							Expiration: time.Minute,
+							Storage:    store,
+							KeyGenerator: func(c fiber.Ctx) string {
+								return fmt.Sprintf("v1:profile:change:email:resend:%s", c.IP())
+							},
+						}),
+						fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+							return profile.ResendEmail(c, account, queries, rdb)
+						}),
+					},
 					"confirm": fiber.Map{
 						apiutil.Limiter: limiter.New(limiter.Config{
 							Max:        10,

@@ -58,6 +58,7 @@ func GetMe(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries
 		"2fa":          account.Account.TfaMethods,
 		"sudo":         account.Sudo(),
 		"password":     account.Account.Password.Valid,
+		"activated":    account.Account.Activated,
 	})
 }
 

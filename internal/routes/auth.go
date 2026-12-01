@@ -77,5 +77,9 @@ func Login(c fiber.Ctx, queries *database.Queries) error {
 		return apiutil.HandleError(c, err)
 	}
 
+	if len(account.TfaMethods) > 0 {
+		return helpers.NeedsSudo(c)
+	}
+
 	return helpers.SendNoError(c)
 }

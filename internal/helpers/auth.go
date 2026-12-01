@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"time"
 
 	"git.jgj52.dev/JGJ52/apiutil"
@@ -71,7 +72,10 @@ func Auth(queries *database.Queries, rdb *redis.Client) fiber.Handler {
 			Account: account,
 			UUIDs:   uuids,
 			Sudo: func() bool {
-				if len(account.TfaMethods) == 0 {
+				methods := slices.DeleteFunc(slices.Clone(account.TfaMethods), func(method string) bool {
+					return !account.Email.Valid && method == "email"
+				})
+				if len(methods) == 0 {
 					return true
 				}
 				sudo, err := rdb.Exists(c.Context(), fmt.Sprintf("sudo:%d", account.SessionID)).Result()
@@ -94,7 +98,10 @@ func Map(handler func(c fiber.Ctx, account AuthedAccount) error, doesntNeedActiv
 			return c.SendStatus(401)
 		}
 
-		if !authed.Account.Activated && len(authed.Account.TfaMethods) > 0 && !(len(doesntNeedActivated) > 0 && doesntNeedActivated[0]) {
+		methods := slices.DeleteFunc(slices.Clone(authed.Account.TfaMethods), func(method string) bool {
+			return !authed.Account.Email.Valid && method == "email"
+		})
+		if !authed.Account.Activated && len(methods) > 0 && !(len(doesntNeedActivated) > 0 && doesntNeedActivated[0]) {
 			return SendError(c, 401, "Account not activated")
 		}
 

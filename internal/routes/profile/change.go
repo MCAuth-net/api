@@ -182,6 +182,20 @@ func ConfirmEmail(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 		return apiutil.HandleError(c, err)
 	}
 
+	if account.Account.Email.Valid {
+		parsed := helpers.ParseUserAgent(c.UserAgent())
+		err = apiutil.SendEmail([]string{account.Account.Email.String}, "Email Changed", "email_changed", map[string]any{
+			"new_email": parts[1],
+			"browser":   fmt.Sprintf("%s %s", parsed.Browser, parsed.BrowserVersion),
+			"os":        fmt.Sprintf("%s %s", parsed.OS, parsed.OSVersion),
+			"device":    parsed.Device,
+			"ip":        c.IP(),
+		})
+		if err != nil {
+			return apiutil.HandleError(c, err)
+		}
+	}
+
 	return helpers.SendNoError(c)
 }
 

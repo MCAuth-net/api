@@ -78,7 +78,7 @@ func Login(c fiber.Ctx, queries *database.Queries) error {
 	}
 
 	if len(account.TfaMethods) > 0 {
-		return helpers.NeedsSudo(c)
+		return helpers.NeedsSudo(c, "2FA required")
 	}
 
 	return helpers.SendNoError(c)

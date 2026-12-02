@@ -34,9 +34,15 @@ func WrongBody(c fiber.Ctx) error {
 	return SendError(c, 400, "Wrong body")
 }
 func NeedsSudo(c fiber.Ctx, err ...string) error {
+	errM := ""
+
+	if len(err) > 0 {
+		errM = err[0]
+	}
+
 	return c.Status(403).JSON(fiber.Map{
 		"success": false,
-		"error":   err[0],
+		"error":   errM,
 		"sudo":    true,
 	})
 }

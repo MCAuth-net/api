@@ -57,6 +57,9 @@ func Login(c fiber.Ctx, queries *database.Queries) error {
 			Valid: true,
 		})
 		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return helpers.SendError(c, 404, "Name not found")
+			}
 			return apiutil.HandleError(c, err)
 		}
 	default:

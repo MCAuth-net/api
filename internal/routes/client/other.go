@@ -23,6 +23,7 @@ func ListClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 		result = append(result, fiber.Map{
 			"id":            client.ID,
 			"name":          client.Name,
+			"description":   client.Description,
 			"redirect_uris": client.RedirectUris,
 			"owner":         client.Owner,
 		})

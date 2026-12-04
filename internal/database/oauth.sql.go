@@ -17,23 +17,30 @@ type AddOAuthSessionScopesParams struct {
 }
 
 const createOAuth = `-- name: CreateOAuth :one
-INSERT INTO oauth (name, secret, owner)
+INSERT INTO oauth (name, description, secret, owner)
 VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
 RETURNING id
 `
 
 type CreateOAuthParams struct {
-	Name   pgtype.Text `json:"name"`
-	Secret string      `json:"secret"`
-	Owner  int64       `json:"owner"`
+	Name        pgtype.Text `json:"name"`
+	Description pgtype.Text `json:"description"`
+	Secret      string      `json:"secret"`
+	Owner       int64       `json:"owner"`
 }
 
 func (q *Queries) CreateOAuth(ctx context.Context, arg CreateOAuthParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createOAuth, arg.Name, arg.Secret, arg.Owner)
+	row := q.db.QueryRow(ctx, createOAuth,
+		arg.Name,
+		arg.Description,
+		arg.Secret,
+		arg.Owner,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -80,7 +87,7 @@ func (q *Queries) DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithO
 }
 
 const getOAuth = `-- name: GetOAuth :one
-SELECT id, name, secret, redirect_uris, owner FROM oauth WHERE id = $1
+SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE id = $1
 `
 
 func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
@@ -89,6 +96,7 @@ func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Description,
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
@@ -97,7 +105,7 @@ func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
 }
 
 const getOAuthFromSecret = `-- name: GetOAuthFromSecret :one
-SELECT id, name, secret, redirect_uris, owner FROM oauth WHERE secret = $1
+SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE secret = $1
 `
 
 func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth, error) {
@@ -106,6 +114,7 @@ func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth,
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Description,
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
@@ -155,7 +164,7 @@ func (q *Queries) GetOAuthSessionScopes(ctx context.Context, sessionID int64) ([
 }
 
 const getOAuthWithOwner = `-- name: GetOAuthWithOwner :one
-SELECT id, name, secret, redirect_uris, owner FROM oauth WHERE id = $1 AND owner = $2
+SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE id = $1 AND owner = $2
 `
 
 type GetOAuthWithOwnerParams struct {
@@ -169,6 +178,7 @@ func (q *Queries) GetOAuthWithOwner(ctx context.Context, arg GetOAuthWithOwnerPa
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Description,
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
@@ -177,7 +187,7 @@ func (q *Queries) GetOAuthWithOwner(ctx context.Context, arg GetOAuthWithOwnerPa
 }
 
 const getOAuths = `-- name: GetOAuths :many
-SELECT id, name, secret, redirect_uris, owner FROM oauth WHERE owner = $1
+SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE owner = $1
 `
 
 func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
@@ -192,6 +202,7 @@ func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Description,
 			&i.Secret,
 			&i.RedirectUris,
 			&i.Owner,
@@ -243,17 +254,23 @@ func (q *Queries) RemoveOAuthSession(ctx context.Context, token string) (int64, 
 }
 
 const updateOAuth = `-- name: UpdateOAuth :execrows
-UPDATE oauth SET name = $2, redirect_uris = $3 WHERE id = $1
+UPDATE oauth SET name = $2, description = $3, redirect_uris = $4 WHERE id = $1
 `
 
 type UpdateOAuthParams struct {
 	ID           int64       `json:"id"`
 	Name         pgtype.Text `json:"name"`
+	Description  pgtype.Text `json:"description"`
 	RedirectUris []string    `json:"redirect_uris"`
 }
 
 func (q *Queries) UpdateOAuth(ctx context.Context, arg UpdateOAuthParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateOAuth, arg.ID, arg.Name, arg.RedirectUris)
+	result, err := q.db.Exec(ctx, updateOAuth,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.RedirectUris,
+	)
 	if err != nil {
 		return 0, err
 	}

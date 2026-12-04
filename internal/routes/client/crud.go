@@ -12,7 +12,8 @@ import (
 )
 
 type CreateClientRequest struct {
-	Name string `json:"name"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 func CreateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
@@ -36,6 +37,10 @@ func CreateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 	id, err := queries.CreateOAuth(ctx, database.CreateOAuthParams{
 		Name: pgtype.Text{
 			String: body.Name,
+			Valid:  true,
+		},
+		Description: pgtype.Text{
+			String: body.Description,
 			Valid:  true,
 		},
 		Secret: helpers.SHA256(token),
@@ -79,6 +84,7 @@ func ReadClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Qu
 	return c.JSON(fiber.Map{
 		"id":            client.ID,
 		"name":          client.Name,
+		"description":   client.Description,
 		"redirect_uris": client.RedirectUris,
 		"owner":         client.Owner,
 	})
@@ -87,6 +93,7 @@ func ReadClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Qu
 type UpdateClientRequest struct {
 	ID          int64    `json:"id"`
 	Name        string   `json:"name"`
+	Description string   `json:"description"`
 	RedirectURI []string `json:"redirect_uris"`
 }
 
@@ -115,6 +122,10 @@ func UpdateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 	if name == "" {
 		name = client.Name.String
 	}
+	description := body.Description
+	if description == "" {
+		description = client.Description.String
+	}
 	redirectURIs := body.RedirectURI
 	if redirectURIs == nil {
 		redirectURIs = client.RedirectUris
@@ -124,6 +135,10 @@ func UpdateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 		ID: client.ID,
 		Name: pgtype.Text{
 			String: name,
+			Valid:  true,
+		},
+		Description: pgtype.Text{
+			String: description,
 			Valid:  true,
 		},
 		RedirectUris: redirectURIs,

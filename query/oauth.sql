@@ -1,9 +1,10 @@
 -- name: CreateOAuth :one
-INSERT INTO oauth (name, secret, owner)
+INSERT INTO oauth (name, description, secret, owner)
 VALUES (
     $1,
     $2,
-    $3
+    $3,
+    $4
 )
 RETURNING id;
 
@@ -42,7 +43,7 @@ SELECT * FROM scopes WHERE name = ANY($1::varchar[]);
 SELECT scope FROM oauth_session_scopes WHERE session_id = $1;
 
 -- name: UpdateOAuth :execrows
-UPDATE oauth SET name = $2, redirect_uris = $3 WHERE id = $1;
+UPDATE oauth SET name = $2, description = $3, redirect_uris = $4 WHERE id = $1;
 
 -- name: UpdateOAuthSecretWithOwner :execrows
 UPDATE oauth SET secret = $3 WHERE id = $1 AND owner = $2;

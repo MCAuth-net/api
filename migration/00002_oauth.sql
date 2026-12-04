@@ -6,6 +6,7 @@ CREATE TABLE scopes (
 CREATE TABLE oauth (
     id bigserial PRIMARY KEY,
     name varchar UNIQUE,
+    description varchar,
     secret varchar NOT NULL UNIQUE,
     redirect_uris varchar[] NOT NULL DEFAULT '{}',
     owner bigint REFERENCES accounts(id) ON DELETE CASCADE NOT NULL

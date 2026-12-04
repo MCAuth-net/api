@@ -45,6 +45,7 @@ type Login struct {
 type Oauth struct {
 	ID           int64       `json:"id"`
 	Name         pgtype.Text `json:"name"`
+	Description  pgtype.Text `json:"description"`
 	Secret       string      `json:"secret"`
 	RedirectUris []string    `json:"redirect_uris"`
 	Owner        int64       `json:"owner"`

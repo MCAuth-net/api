@@ -20,12 +20,19 @@ func ListClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 	result := make([]fiber.Map, 0, len(clients))
 
 	for _, client := range clients {
+		sessions, err := queries.HowManyOAuthSessions(ctx, client.ID)
+		if err != nil {
+			return apiutil.HandleError(c, err)
+		}
+
 		result = append(result, fiber.Map{
 			"id":            client.ID,
 			"name":          client.Name,
 			"description":   client.Description,
 			"redirect_uris": client.RedirectUris,
 			"owner":         client.Owner,
+			"created":       client.Created,
+			"used_by":       sessions,
 		})
 	}
 

@@ -235,6 +235,18 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 			fiber.MethodPut: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 				return client.UpdateSecret(c, account, queries)
 			}),
+			"pfp": fiber.Map{
+				apiutil.NeedsAuth: false,
+				fiber.MethodGet: func(c fiber.Ctx) error {
+					return client.ReadPfp(c, queries)
+				},
+				"update": fiber.Map{
+					apiutil.NeedsAuth: true,
+					fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+						return client.UpdatePfp(c, account, queries)
+					}),
+				},
+			},
 		},
 		"clients": fiber.Map{
 			apiutil.NeedsAuth: true,

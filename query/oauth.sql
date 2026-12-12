@@ -53,3 +53,19 @@ DELETE FROM oauth WHERE id = $1 AND owner = $2;
 
 -- name: RemoveOAuthSession :execrows
 DELETE FROM oauth_sessions WHERE token = $1;
+
+-- name: HowManyOAuthSessions :one
+SELECT COUNT(*) FROM oauth_sessions WHERE oauth_id = $1;
+
+-- name: ChangeOAuthPfp :execrows
+INSERT INTO oauth_pfps (oauth_id, pfp, mime)
+VALUES (
+    $1,
+    $2,
+    $3
+)
+ON CONFLICT (oauth_id)
+DO UPDATE SET pfp = excluded.pfp;
+
+-- name: GetOAuthPfp :one
+SELECT pfp, mime FROM oauth_pfps WHERE oauth_id = $1;

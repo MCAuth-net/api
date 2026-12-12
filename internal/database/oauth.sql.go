@@ -16,6 +16,31 @@ type AddOAuthSessionScopesParams struct {
 	Scope     string `json:"scope"`
 }
 
+const changeOAuthPfp = `-- name: ChangeOAuthPfp :execrows
+INSERT INTO oauth_pfps (oauth_id, pfp, mime)
+VALUES (
+    $1,
+    $2,
+    $3
+)
+ON CONFLICT (oauth_id)
+DO UPDATE SET pfp = excluded.pfp
+`
+
+type ChangeOAuthPfpParams struct {
+	OauthID int64  `json:"oauth_id"`
+	Pfp     []byte `json:"pfp"`
+	Mime    string `json:"mime"`
+}
+
+func (q *Queries) ChangeOAuthPfp(ctx context.Context, arg ChangeOAuthPfpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeOAuthPfp, arg.OauthID, arg.Pfp, arg.Mime)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createOAuth = `-- name: CreateOAuth :one
 INSERT INTO oauth (name, description, secret, owner)
 VALUES (
@@ -87,7 +112,7 @@ func (q *Queries) DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithO
 }
 
 const getOAuth = `-- name: GetOAuth :one
-SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE id = $1
+SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE id = $1
 `
 
 func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
@@ -100,12 +125,13 @@ func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
+		&i.Created,
 	)
 	return i, err
 }
 
 const getOAuthFromSecret = `-- name: GetOAuthFromSecret :one
-SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE secret = $1
+SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE secret = $1
 `
 
 func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth, error) {
@@ -118,7 +144,24 @@ func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth,
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
+		&i.Created,
 	)
+	return i, err
+}
+
+const getOAuthPfp = `-- name: GetOAuthPfp :one
+SELECT pfp, mime FROM oauth_pfps WHERE oauth_id = $1
+`
+
+type GetOAuthPfpRow struct {
+	Pfp  []byte `json:"pfp"`
+	Mime string `json:"mime"`
+}
+
+func (q *Queries) GetOAuthPfp(ctx context.Context, oauthID int64) (GetOAuthPfpRow, error) {
+	row := q.db.QueryRow(ctx, getOAuthPfp, oauthID)
+	var i GetOAuthPfpRow
+	err := row.Scan(&i.Pfp, &i.Mime)
 	return i, err
 }
 
@@ -164,7 +207,7 @@ func (q *Queries) GetOAuthSessionScopes(ctx context.Context, sessionID int64) ([
 }
 
 const getOAuthWithOwner = `-- name: GetOAuthWithOwner :one
-SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE id = $1 AND owner = $2
+SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE id = $1 AND owner = $2
 `
 
 type GetOAuthWithOwnerParams struct {
@@ -182,12 +225,13 @@ func (q *Queries) GetOAuthWithOwner(ctx context.Context, arg GetOAuthWithOwnerPa
 		&i.Secret,
 		&i.RedirectUris,
 		&i.Owner,
+		&i.Created,
 	)
 	return i, err
 }
 
 const getOAuths = `-- name: GetOAuths :many
-SELECT id, name, description, secret, redirect_uris, owner FROM oauth WHERE owner = $1
+SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE owner = $1
 `
 
 func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
@@ -206,6 +250,7 @@ func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
 			&i.Secret,
 			&i.RedirectUris,
 			&i.Owner,
+			&i.Created,
 		); err != nil {
 			return nil, err
 		}
@@ -239,6 +284,17 @@ func (q *Queries) GetScopes(ctx context.Context, dollar_1 []string) ([]string, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const howManyOAuthSessions = `-- name: HowManyOAuthSessions :one
+SELECT COUNT(*) FROM oauth_sessions WHERE oauth_id = $1
+`
+
+func (q *Queries) HowManyOAuthSessions(ctx context.Context, oauthID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, howManyOAuthSessions, oauthID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const removeOAuthSession = `-- name: RemoveOAuthSession :execrows

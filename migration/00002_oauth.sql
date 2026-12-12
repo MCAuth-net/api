@@ -9,7 +9,14 @@ CREATE TABLE oauth (
     description varchar,
     secret varchar NOT NULL UNIQUE,
     redirect_uris varchar[] NOT NULL DEFAULT '{}',
-    owner bigint REFERENCES accounts(id) ON DELETE CASCADE NOT NULL
+    owner bigint REFERENCES accounts(id) ON DELETE CASCADE NOT NULL,
+    created timestamptz NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE oauth_pfps (
+    oauth_id bigint REFERENCES oauth(id) ON DELETE CASCADE PRIMARY KEY,
+    pfp bytea CHECK (octet_length(pfp) <= 1048576),
+    mime varchar NOT NULL
 );
 
 CREATE TABLE oauth_sessions (

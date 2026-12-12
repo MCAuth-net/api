@@ -4,6 +4,10 @@ import (
 	"MCAuth-api/internal/database"
 	"MCAuth-api/internal/helpers"
 	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
 
 	"git.jgj52.dev/JGJ52/apiutil"
 	"github.com/gofiber/fiber/v3"
@@ -81,13 +85,42 @@ func ReadClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Qu
 		return apiutil.HandleError(c, err)
 	}
 
+	sessions, err := queries.HowManyOAuthSessions(ctx, client.ID)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
 	return c.JSON(fiber.Map{
 		"id":            client.ID,
 		"name":          client.Name,
 		"description":   client.Description,
 		"redirect_uris": client.RedirectUris,
 		"owner":         client.Owner,
+		"created":       client.Created,
+		"used_by":       sessions,
 	})
+}
+
+type ReadPfpQueries struct {
+	ID int64 `json:"id"`
+}
+
+func ReadPfp(c fiber.Ctx, queries *database.Queries) error {
+	query, err := apiutil.ParseQueries[ReadPfpQueries](c)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	ctx, cancel := apiutil.GetContext()
+	defer cancel()
+
+	pfp, err := queries.GetOAuthPfp(ctx, query.ID)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	c.Set("Content-Type", pfp.Mime)
+	return c.Send(pfp.Pfp)
 }
 
 type UpdateClientRequest struct {
@@ -142,6 +175,60 @@ func UpdateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 			Valid:  true,
 		},
 		RedirectUris: redirectURIs,
+	})
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	return helpers.SendNoError(c)
+}
+
+func UpdatePfp(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
+	id, err := strconv.ParseInt(c.FormValue("id"), 10, 64)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	ctx, cancel := apiutil.GetContext()
+	defer cancel()
+
+	client, err := queries.GetOAuthWithOwner(ctx, database.GetOAuthWithOwnerParams{
+		ID:    id,
+		Owner: account.Account.ID,
+	})
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	file, err := c.FormFile("pfp")
+	if err != nil {
+		return helpers.WrongBody(c)
+	}
+
+	if file.Size > 1048576 {
+		return helpers.SendError(c, 413, "File too large")
+	}
+
+	open, err := file.Open()
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+	defer open.Close()
+
+	bytes, err := io.ReadAll(open)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	mime := http.DetectContentType(bytes)
+	if !strings.HasPrefix(mime, "image/") {
+		return helpers.WrongBody(c)
+	}
+
+	_, err = queries.ChangeOAuthPfp(ctx, database.ChangeOAuthPfpParams{
+		OauthID: client.ID,
+		Pfp:     bytes,
+		Mime:    mime,
 	})
 	if err != nil {
 		return apiutil.HandleError(c, err)

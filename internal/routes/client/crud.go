@@ -64,23 +64,20 @@ type ReadClientRequest struct {
 	ID int64 `query:"id"`
 }
 
-func ReadClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
-	body, err := apiutil.ParseQueries[ReadClientRequest](c)
+func ReadClient(c fiber.Ctx, queries *database.Queries) error {
+	query, err := apiutil.ParseQueries[ReadClientRequest](c)
 	if err != nil {
 		return apiutil.HandleError(c, err)
 	}
 
-	if body.ID == 0 {
+	if query.ID == 0 {
 		return helpers.WrongBody(c)
 	}
 
 	ctx, cancel := apiutil.GetContext()
 	defer cancel()
 
-	client, err := queries.GetOAuthWithOwner(ctx, database.GetOAuthWithOwnerParams{
-		ID:    body.ID,
-		Owner: account.Account.ID,
-	})
+	client, err := queries.GetOAuth(ctx, query.ID)
 	if err != nil {
 		return apiutil.HandleError(c, err)
 	}

@@ -220,9 +220,6 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 				},
 			}),
 			apiutil.NeedsAuth: true,
-			fiber.MethodGet: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
-				return client.ReadClient(c, account, queries)
-			}),
 			fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 				return client.CreateClient(c, account, queries)
 			}),
@@ -245,6 +242,12 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 					fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 						return client.UpdatePfp(c, account, queries)
 					}),
+				},
+			},
+			"info": fiber.Map{
+				apiutil.NeedsAuth: false,
+				fiber.MethodGet: func(c fiber.Ctx) error {
+					return client.ReadClient(c, queries)
 				},
 			},
 		},

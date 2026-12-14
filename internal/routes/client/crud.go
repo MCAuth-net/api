@@ -61,11 +61,11 @@ func CreateClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.
 }
 
 type ReadClientRequest struct {
-	ID int64 `json:"id"`
+	ID int64 `query:"id"`
 }
 
 func ReadClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
-	body, err := apiutil.ParseBody[ReadClientRequest](c)
+	body, err := apiutil.ParseQueries[ReadClientRequest](c)
 	if err != nil {
 		return apiutil.HandleError(c, err)
 	}

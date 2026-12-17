@@ -33,6 +33,24 @@ SELECT * FROM oauth WHERE id = $1 AND owner = $2;
 -- name: GetOAuths :many
 SELECT * FROM oauth WHERE owner = $1;
 
+-- name: GetAuthorizedOAuths :many
+SELECT
+    o.id,
+    o.name,
+    o.description,
+    MAX(s.created) AS authorized_at,
+    (
+        SELECT COUNT(DISTINCT s2.account_id)
+        FROM oauth_sessions s2
+        WHERE s2.oauth_id = o.id
+          AND s2.account_id != $1
+    ) AS used_by
+FROM oauth o
+JOIN oauth_sessions s ON s.oauth_id = o.id
+WHERE s.account_id = $1
+GROUP BY o.id, o.name, o.description
+ORDER BY authorized_at DESC;
+
 -- name: GetOAuthSession :one
 SELECT * FROM oauth_sessions WHERE token = $1;
 

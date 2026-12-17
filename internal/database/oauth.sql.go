@@ -111,6 +111,59 @@ func (q *Queries) DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithO
 	return result.RowsAffected(), nil
 }
 
+const getAuthorizedOAuths = `-- name: GetAuthorizedOAuths :many
+SELECT
+    o.id,
+    o.name,
+    o.description,
+    MAX(s.created) AS authorized_at,
+    (
+        SELECT COUNT(DISTINCT s2.account_id)
+        FROM oauth_sessions s2
+        WHERE s2.oauth_id = o.id
+          AND s2.account_id != $1
+    ) AS used_by
+FROM oauth o
+JOIN oauth_sessions s ON s.oauth_id = o.id
+WHERE s.account_id = $1
+GROUP BY o.id, o.name, o.description
+ORDER BY authorized_at DESC
+`
+
+type GetAuthorizedOAuthsRow struct {
+	ID           int64              `json:"id"`
+	Name         pgtype.Text        `json:"name"`
+	Description  pgtype.Text        `json:"description"`
+	AuthorizedAt pgtype.Timestamptz `json:"authorized_at"`
+	UsedBy       int64              `json:"used_by"`
+}
+
+func (q *Queries) GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]GetAuthorizedOAuthsRow, error) {
+	rows, err := q.db.Query(ctx, getAuthorizedOAuths, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetAuthorizedOAuthsRow
+	for rows.Next() {
+		var i GetAuthorizedOAuthsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.AuthorizedAt,
+			&i.UsedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getOAuth = `-- name: GetOAuth :one
 SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE id = $1
 `

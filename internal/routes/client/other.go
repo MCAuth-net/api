@@ -8,6 +8,30 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+func ListAuthorizedClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
+	ctx, cancel := apiutil.GetContext()
+	defer cancel()
+
+	clients, err := queries.GetAuthorizedOAuths(ctx, account.Account.ID)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	result := make([]fiber.Map, 0, len(clients))
+
+	for _, client := range clients {
+		result = append(result, fiber.Map{
+			"id":            client.ID,
+			"name":          client.Name,
+			"description":   client.Description,
+			"authorized_at": client.AuthorizedAt,
+			"used_by":       client.UsedBy,
+		})
+	}
+
+	return c.JSON(result)
+}
+
 func ListClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
 	ctx, cancel := apiutil.GetContext()
 	defer cancel()

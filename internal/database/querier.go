@@ -34,6 +34,7 @@ type Querier interface {
 	GetAccountFromSessionToken(ctx context.Context, token string) (GetAccountFromSessionTokenRow, error)
 	GetAccountWithUUID(ctx context.Context, id int64) (GetAccountWithUUIDRow, error)
 	GetAccounts(ctx context.Context) ([]Account, error)
+	GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]GetAuthorizedOAuthsRow, error)
 	GetOAuth(ctx context.Context, id int64) (Oauth, error)
 	GetOAuthFromSecret(ctx context.Context, secret string) (Oauth, error)
 	GetOAuthPfp(ctx context.Context, oauthID int64) (GetOAuthPfpRow, error)

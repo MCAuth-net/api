@@ -55,6 +55,18 @@ func Init(r fiber.Router, pool *pgxpool.Pool, rdb *redis.Client) {
 	cfg.ForcePKCE = true
 
 	srv = server.NewServer(cfg, manager)
+	srv.ClientInfoHandler = func(r *http.Request) (string, string, error) {
+		if clientID, clientSecret, ok := r.BasicAuth(); ok {
+			return clientID, clientSecret, nil
+		}
+
+		clientID := r.FormValue("client_id")
+		if clientID == "" {
+			return "", "", oaerrors.ErrInvalidClient
+		}
+
+		return clientID, r.FormValue("client_secret"), nil
+	}
 	srv.InternalErrorHandler = func(_ context.Context, err error) *oaerrors.Response {
 		switch {
 		case errors.Is(err, oaerrors.ErrInvalidRedirectURI),

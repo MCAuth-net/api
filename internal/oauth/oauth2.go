@@ -55,6 +55,19 @@ func Init(r fiber.Router, pool *pgxpool.Pool, rdb *redis.Client) {
 	cfg.ForcePKCE = true
 
 	srv = server.NewServer(cfg, manager)
+	srv.InternalErrorHandler = func(_ context.Context, err error) *oaerrors.Response {
+		switch {
+		case errors.Is(err, oaerrors.ErrInvalidRedirectURI),
+			errors.Is(err, oaerrors.ErrMissingCodeVerifier),
+			errors.Is(err, oaerrors.ErrMissingCodeChallenge):
+			return &oaerrors.Response{
+				Error:       oaerrors.ErrInvalidGrant,
+				Description: oaerrors.Descriptions[oaerrors.ErrInvalidGrant],
+				StatusCode:  oaerrors.StatusCodes[oaerrors.ErrInvalidGrant],
+			}
+		}
+		return nil
+	}
 
 	r.Get("/authorize", helpers.Auth(db, rdb), helpers.Map(authorize))
 
@@ -74,6 +87,9 @@ func authorize(c fiber.Ctx, account helpers.AuthedAccount) error {
 	req, err := srv.ValidationAuthorizeRequest(r)
 	if err != nil {
 		return authorizeError(c, err)
+	}
+	if strings.TrimSpace(req.State) == "" || req.RedirectURI == "" {
+		return authorizeError(c, oaerrors.ErrInvalidRequest)
 	}
 	req.UserID = strconv.FormatInt(account.Account.ID, 10)
 
@@ -95,7 +111,11 @@ func authorize(c fiber.Ctx, account helpers.AuthedAccount) error {
 }
 
 func authorizeError(c fiber.Ctx, err error) error {
-	return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	status := fiber.StatusBadRequest
+	if errors.Is(err, oaerrors.ErrServerError) {
+		status = fiber.StatusInternalServerError
+	}
+	return c.Status(status).JSON(fiber.Map{"error": err.Error()})
 }
 
 func validateRedirectURI(baseURI, redirectURI string) error {

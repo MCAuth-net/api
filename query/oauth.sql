@@ -65,7 +65,7 @@ VALUES (
     $3
 )
 ON CONFLICT (oauth_id)
-DO UPDATE SET pfp = excluded.pfp;
+DO UPDATE SET pfp = excluded.pfp, mime = excluded.mime;
 
 -- name: GetOAuthPfp :one
 SELECT pfp, mime FROM oauth_pfps WHERE oauth_id = $1;

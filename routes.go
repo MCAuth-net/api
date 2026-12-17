@@ -212,11 +212,11 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 		},
 		"client": fiber.Map{
 			apiutil.Limiter: limiter.New(limiter.Config{
-				Max:        5,
-				Expiration: time.Minute,
+				Max:        10,
+				Expiration: 10 * time.Second,
 				Storage:    store,
 				KeyGenerator: func(c fiber.Ctx) string {
-					return fmt.Sprintf("v1:client:client:%s:%s", c.Method(), c.IP())
+					return fmt.Sprintf("v1:client:client:%s:%s:%s", c.Method(), c.Path(), c.IP())
 				},
 			}),
 			apiutil.NeedsAuth: true,
@@ -252,6 +252,14 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 			},
 		},
 		"clients": fiber.Map{
+			apiutil.Limiter: limiter.New(limiter.Config{
+				Max:        10,
+				Expiration: 10 * time.Second,
+				Storage:    store,
+				KeyGenerator: func(c fiber.Ctx) string {
+					return fmt.Sprintf("v1:clients:%s:%s:%s", c.Method(), c.Path(), c.IP())
+				},
+			}),
 			apiutil.NeedsAuth: true,
 			fiber.MethodGet:   helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error { return client.ListClients(c, account, queries) }),
 		},

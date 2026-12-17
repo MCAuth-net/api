@@ -24,7 +24,7 @@ VALUES (
     $3
 )
 ON CONFLICT (oauth_id)
-DO UPDATE SET pfp = excluded.pfp
+DO UPDATE SET pfp = excluded.pfp, mime = excluded.mime
 `
 
 type ChangeOAuthPfpParams struct {

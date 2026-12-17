@@ -52,6 +52,12 @@ type Oauth struct {
 	Created      pgtype.Timestamptz `json:"created"`
 }
 
+type OauthAuthorization struct {
+	OauthID   int64              `json:"oauth_id"`
+	AccountID int64              `json:"account_id"`
+	Created   pgtype.Timestamptz `json:"created"`
+}
+
 type OauthPfp struct {
 	OauthID int64  `json:"oauth_id"`
 	Pfp     []byte `json:"pfp"`

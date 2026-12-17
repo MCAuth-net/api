@@ -21,6 +21,7 @@ type Querier interface {
 	ChangePassword(ctx context.Context, arg ChangePasswordParams) (int64, error)
 	ChangePfp(ctx context.Context, arg ChangePfpParams) (int64, error)
 	CreateOAuth(ctx context.Context, arg CreateOAuthParams) (int64, error)
+	CreateOAuthAuthorization(ctx context.Context, arg CreateOAuthAuthorizationParams) (int64, error)
 	CreateOAuthSession(ctx context.Context, arg CreateOAuthSessionParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (pgtype.Timestamptz, error)
 	DeleteAccount(ctx context.Context, id int64) (int64, error)

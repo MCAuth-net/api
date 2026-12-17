@@ -114,6 +114,19 @@ func authorize(c fiber.Ctx, account helpers.AuthedAccount) error {
 		return authorizeError(c, err)
 	}
 
+	clientID, err := strconv.ParseInt(req.ClientID, 10, 64)
+	if err != nil {
+		return authorizeError(c, oaerrors.ErrInvalidClient)
+	}
+
+	_, err = db.CreateOAuthAuthorization(c.Context(), database.CreateOAuthAuthorizationParams{
+		OauthID:   clientID,
+		AccountID: account.Account.ID,
+	})
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
 	uri, err := srv.GetRedirectURI(req, srv.GetAuthorizeData(req.ResponseType, ti))
 	if err != nil {
 		return authorizeError(c, err)

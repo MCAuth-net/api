@@ -17,6 +17,12 @@ VALUES (
 )
 RETURNING id;
 
+-- name: CreateOAuthAuthorization :execrows
+INSERT INTO oauth_authorizations (oauth_id, account_id)
+VALUES ($1, $2)
+ON CONFLICT (oauth_id, account_id)
+DO UPDATE SET created = NOW();
+
 -- name: AddOAuthSessionScopes :copyfrom
 INSERT INTO oauth_session_scopes (session_id, scope)
 VALUES ($1, $2);
@@ -38,18 +44,17 @@ SELECT
     o.id,
     o.name,
     o.description,
-    MAX(s.created) AS authorized_at,
+    a.created AS authorized_at,
     (
-        SELECT COUNT(DISTINCT s2.account_id)
-        FROM oauth_sessions s2
-        WHERE s2.oauth_id = o.id
-          AND s2.account_id != $1
+        SELECT COUNT(*)
+        FROM oauth_authorizations a2
+        WHERE a2.oauth_id = o.id
+          AND a2.account_id != $1
     ) AS used_by
-FROM oauth o
-JOIN oauth_sessions s ON s.oauth_id = o.id
-WHERE s.account_id = $1
-GROUP BY o.id, o.name, o.description
-ORDER BY authorized_at DESC;
+FROM oauth_authorizations a
+JOIN oauth o ON o.id = a.oauth_id
+WHERE a.account_id = $1
+ORDER BY a.created DESC;
 
 -- name: GetOAuthSession :one
 SELECT * FROM oauth_sessions WHERE token = $1;

@@ -20,12 +20,24 @@ func ListAuthorizedClients(c fiber.Ctx, account helpers.AuthedAccount, queries *
 	result := make([]fiber.Map, 0, len(clients))
 
 	for _, client := range clients {
+		var authorizedAt int64
+		if client.AuthorizedAt.Valid {
+			authorizedAt = client.AuthorizedAt.Time.Unix()
+		}
+
+		scopes := client.Scopes
+		if scopes == nil {
+			scopes = []string{}
+		}
+
 		result = append(result, fiber.Map{
-			"id":            client.ID,
-			"name":          client.Name,
-			"description":   client.Description,
-			"authorized_at": client.AuthorizedAt,
-			"used_by":       client.UsedBy,
+			"id":             client.ID,
+			"name":           client.Name.String,
+			"description":    client.Description.String,
+			"authorized_at":  authorizedAt,
+			"used_by":        client.UsedBy,
+			"privacy_policy": client.PrivacyPolicy,
+			"scopes":         scopes,
 		})
 	}
 
@@ -50,13 +62,14 @@ func ListClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Q
 		}
 
 		result = append(result, fiber.Map{
-			"id":            client.ID,
-			"name":          client.Name,
-			"description":   client.Description,
-			"redirect_uris": client.RedirectUris,
-			"owner":         client.Owner,
-			"created":       client.Created,
-			"used_by":       sessions,
+			"id":             client.ID,
+			"name":           client.Name,
+			"description":    client.Description,
+			"redirect_uris":  client.RedirectUris,
+			"owner":          client.Owner,
+			"created":        client.Created,
+			"used_by":        sessions,
+			"privacy_policy": client.PrivacyPolicy,
 		})
 	}
 

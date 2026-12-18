@@ -42,21 +42,23 @@ func (q *Queries) ChangeOAuthPfp(ctx context.Context, arg ChangeOAuthPfpParams) 
 }
 
 const createOAuth = `-- name: CreateOAuth :one
-INSERT INTO oauth (name, description, secret, owner)
+INSERT INTO oauth (name, description, secret, owner, privacy_policy)
 VALUES (
     $1,
     $2,
     $3,
-    $4
+    $4,
+    $5
 )
 RETURNING id
 `
 
 type CreateOAuthParams struct {
-	Name        pgtype.Text `json:"name"`
-	Description pgtype.Text `json:"description"`
-	Secret      string      `json:"secret"`
-	Owner       int64       `json:"owner"`
+	Name          pgtype.Text `json:"name"`
+	Description   pgtype.Text `json:"description"`
+	Secret        string      `json:"secret"`
+	Owner         int64       `json:"owner"`
+	PrivacyPolicy pgtype.Text `json:"privacy_policy"`
 }
 
 func (q *Queries) CreateOAuth(ctx context.Context, arg CreateOAuthParams) (int64, error) {
@@ -65,30 +67,8 @@ func (q *Queries) CreateOAuth(ctx context.Context, arg CreateOAuthParams) (int64
 		arg.Description,
 		arg.Secret,
 		arg.Owner,
+		arg.PrivacyPolicy,
 	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
-const createOAuthSession = `-- name: CreateOAuthSession :one
-INSERT INTO oauth_sessions (oauth_id, account_id, token)
-VALUES (
-    $1,
-    $2,
-    $3
-)
-RETURNING id
-`
-
-type CreateOAuthSessionParams struct {
-	OauthID   int64  `json:"oauth_id"`
-	AccountID int64  `json:"account_id"`
-	Token     string `json:"token"`
-}
-
-func (q *Queries) CreateOAuthSession(ctx context.Context, arg CreateOAuthSessionParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createOAuthSession, arg.OauthID, arg.AccountID, arg.Token)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -114,6 +94,29 @@ func (q *Queries) CreateOAuthAuthorization(ctx context.Context, arg CreateOAuthA
 	return result.RowsAffected(), nil
 }
 
+const createOAuthSession = `-- name: CreateOAuthSession :one
+INSERT INTO oauth_sessions (oauth_id, account_id, token)
+VALUES (
+    $1,
+    $2,
+    $3
+)
+RETURNING id
+`
+
+type CreateOAuthSessionParams struct {
+	OauthID   int64  `json:"oauth_id"`
+	AccountID int64  `json:"account_id"`
+	Token     string `json:"token"`
+}
+
+func (q *Queries) CreateOAuthSession(ctx context.Context, arg CreateOAuthSessionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createOAuthSession, arg.OauthID, arg.AccountID, arg.Token)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deleteOAuthWithOwner = `-- name: DeleteOAuthWithOwner :execrows
 DELETE FROM oauth WHERE id = $1 AND owner = $2
 `
@@ -131,6 +134,63 @@ func (q *Queries) DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithO
 	return result.RowsAffected(), nil
 }
 
+const getAuthorizedOAuth = `-- name: GetAuthorizedOAuth :one
+SELECT
+    o.id,
+    o.name,
+    o.description,
+    a.created AS authorized_at,
+    (
+        SELECT COUNT(*)
+        FROM oauth_authorizations a2
+        WHERE a2.oauth_id = o.id
+          AND a2.account_id != $1
+    ) AS used_by,
+    o.privacy_policy,
+    ARRAY(
+        SELECT DISTINCT s2.scope
+        FROM oauth_sessions s
+        JOIN oauth_session_scopes s2 ON s2.session_id = s.id
+        WHERE s.oauth_id = o.id
+          AND s.account_id = $1
+        ORDER BY s2.scope
+    )::varchar[] AS scopes
+FROM oauth_authorizations a
+JOIN oauth o ON o.id = a.oauth_id
+WHERE a.oauth_id = $2
+  AND a.account_id = $1
+`
+
+type GetAuthorizedOAuthParams struct {
+	AccountID int64 `json:"account_id"`
+	OauthID   int64 `json:"oauth_id"`
+}
+
+type GetAuthorizedOAuthRow struct {
+	ID            int64              `json:"id"`
+	Name          pgtype.Text        `json:"name"`
+	Description   pgtype.Text        `json:"description"`
+	AuthorizedAt  pgtype.Timestamptz `json:"authorized_at"`
+	UsedBy        int64              `json:"used_by"`
+	PrivacyPolicy pgtype.Text        `json:"privacy_policy"`
+	Scopes        []string           `json:"scopes"`
+}
+
+func (q *Queries) GetAuthorizedOAuth(ctx context.Context, arg GetAuthorizedOAuthParams) (GetAuthorizedOAuthRow, error) {
+	row := q.db.QueryRow(ctx, getAuthorizedOAuth, arg.AccountID, arg.OauthID)
+	var i GetAuthorizedOAuthRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.AuthorizedAt,
+		&i.UsedBy,
+		&i.PrivacyPolicy,
+		&i.Scopes,
+	)
+	return i, err
+}
+
 const getAuthorizedOAuths = `-- name: GetAuthorizedOAuths :many
 SELECT
     o.id,
@@ -142,7 +202,16 @@ SELECT
         FROM oauth_authorizations a2
         WHERE a2.oauth_id = o.id
           AND a2.account_id != $1
-    ) AS used_by
+    ) AS used_by,
+    o.privacy_policy,
+    ARRAY(
+        SELECT DISTINCT s2.scope
+        FROM oauth_sessions s
+        JOIN oauth_session_scopes s2 ON s2.session_id = s.id
+        WHERE s.oauth_id = o.id
+          AND s.account_id = $1
+        ORDER BY s2.scope
+    )::varchar[] AS scopes
 FROM oauth_authorizations a
 JOIN oauth o ON o.id = a.oauth_id
 WHERE a.account_id = $1
@@ -150,11 +219,13 @@ ORDER BY a.created DESC
 `
 
 type GetAuthorizedOAuthsRow struct {
-	ID           int64              `json:"id"`
-	Name         pgtype.Text        `json:"name"`
-	Description  pgtype.Text        `json:"description"`
-	AuthorizedAt pgtype.Timestamptz `json:"authorized_at"`
-	UsedBy       int64              `json:"used_by"`
+	ID            int64              `json:"id"`
+	Name          pgtype.Text        `json:"name"`
+	Description   pgtype.Text        `json:"description"`
+	AuthorizedAt  pgtype.Timestamptz `json:"authorized_at"`
+	UsedBy        int64              `json:"used_by"`
+	PrivacyPolicy pgtype.Text        `json:"privacy_policy"`
+	Scopes        []string           `json:"scopes"`
 }
 
 func (q *Queries) GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]GetAuthorizedOAuthsRow, error) {
@@ -172,6 +243,8 @@ func (q *Queries) GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]G
 			&i.Description,
 			&i.AuthorizedAt,
 			&i.UsedBy,
+			&i.PrivacyPolicy,
+			&i.Scopes,
 		); err != nil {
 			return nil, err
 		}
@@ -184,7 +257,7 @@ func (q *Queries) GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]G
 }
 
 const getOAuth = `-- name: GetOAuth :one
-SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE id = $1
+SELECT id, name, description, secret, redirect_uris, owner, created, privacy_policy FROM oauth WHERE id = $1
 `
 
 func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
@@ -198,12 +271,13 @@ func (q *Queries) GetOAuth(ctx context.Context, id int64) (Oauth, error) {
 		&i.RedirectUris,
 		&i.Owner,
 		&i.Created,
+		&i.PrivacyPolicy,
 	)
 	return i, err
 }
 
 const getOAuthFromSecret = `-- name: GetOAuthFromSecret :one
-SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE secret = $1
+SELECT id, name, description, secret, redirect_uris, owner, created, privacy_policy FROM oauth WHERE secret = $1
 `
 
 func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth, error) {
@@ -217,6 +291,7 @@ func (q *Queries) GetOAuthFromSecret(ctx context.Context, secret string) (Oauth,
 		&i.RedirectUris,
 		&i.Owner,
 		&i.Created,
+		&i.PrivacyPolicy,
 	)
 	return i, err
 }
@@ -279,7 +354,7 @@ func (q *Queries) GetOAuthSessionScopes(ctx context.Context, sessionID int64) ([
 }
 
 const getOAuthWithOwner = `-- name: GetOAuthWithOwner :one
-SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE id = $1 AND owner = $2
+SELECT id, name, description, secret, redirect_uris, owner, created, privacy_policy FROM oauth WHERE id = $1 AND owner = $2
 `
 
 type GetOAuthWithOwnerParams struct {
@@ -298,12 +373,13 @@ func (q *Queries) GetOAuthWithOwner(ctx context.Context, arg GetOAuthWithOwnerPa
 		&i.RedirectUris,
 		&i.Owner,
 		&i.Created,
+		&i.PrivacyPolicy,
 	)
 	return i, err
 }
 
 const getOAuths = `-- name: GetOAuths :many
-SELECT id, name, description, secret, redirect_uris, owner, created FROM oauth WHERE owner = $1
+SELECT id, name, description, secret, redirect_uris, owner, created, privacy_policy FROM oauth WHERE owner = $1
 `
 
 func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
@@ -323,6 +399,7 @@ func (q *Queries) GetOAuths(ctx context.Context, owner int64) ([]Oauth, error) {
 			&i.RedirectUris,
 			&i.Owner,
 			&i.Created,
+			&i.PrivacyPolicy,
 		); err != nil {
 			return nil, err
 		}
@@ -358,6 +435,17 @@ func (q *Queries) GetScopes(ctx context.Context, dollar_1 []string) ([]string, e
 	return items, nil
 }
 
+const howManyOAuthAuthorizations = `-- name: HowManyOAuthAuthorizations :one
+SELECT COUNT(*) FROM oauth_authorizations WHERE oauth_id = $1
+`
+
+func (q *Queries) HowManyOAuthAuthorizations(ctx context.Context, oauthID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, howManyOAuthAuthorizations, oauthID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const howManyOAuthSessions = `-- name: HowManyOAuthSessions :one
 SELECT COUNT(*) FROM oauth_sessions WHERE oauth_id = $1
 `
@@ -382,14 +470,15 @@ func (q *Queries) RemoveOAuthSession(ctx context.Context, token string) (int64, 
 }
 
 const updateOAuth = `-- name: UpdateOAuth :execrows
-UPDATE oauth SET name = $2, description = $3, redirect_uris = $4 WHERE id = $1
+UPDATE oauth SET name = $2, description = $3, redirect_uris = $4, privacy_policy = $5 WHERE id = $1
 `
 
 type UpdateOAuthParams struct {
-	ID           int64       `json:"id"`
-	Name         pgtype.Text `json:"name"`
-	Description  pgtype.Text `json:"description"`
-	RedirectUris []string    `json:"redirect_uris"`
+	ID            int64       `json:"id"`
+	Name          pgtype.Text `json:"name"`
+	Description   pgtype.Text `json:"description"`
+	RedirectUris  []string    `json:"redirect_uris"`
+	PrivacyPolicy pgtype.Text `json:"privacy_policy"`
 }
 
 func (q *Queries) UpdateOAuth(ctx context.Context, arg UpdateOAuthParams) (int64, error) {
@@ -398,6 +487,7 @@ func (q *Queries) UpdateOAuth(ctx context.Context, arg UpdateOAuthParams) (int64
 		arg.Name,
 		arg.Description,
 		arg.RedirectUris,
+		arg.PrivacyPolicy,
 	)
 	if err != nil {
 		return 0, err

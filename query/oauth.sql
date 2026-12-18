@@ -1,10 +1,11 @@
 -- name: CreateOAuth :one
-INSERT INTO oauth (name, description, secret, owner)
+INSERT INTO oauth (name, description, secret, owner, privacy_policy)
 VALUES (
     $1,
     $2,
     $3,
-    $4
+    $4,
+    $5
 )
 RETURNING id;
 
@@ -50,11 +51,46 @@ SELECT
         FROM oauth_authorizations a2
         WHERE a2.oauth_id = o.id
           AND a2.account_id != $1
-    ) AS used_by
+    ) AS used_by,
+    o.privacy_policy,
+    ARRAY(
+        SELECT DISTINCT s2.scope
+        FROM oauth_sessions s
+        JOIN oauth_session_scopes s2 ON s2.session_id = s.id
+        WHERE s.oauth_id = o.id
+          AND s.account_id = $1
+        ORDER BY s2.scope
+    )::varchar[] AS scopes
 FROM oauth_authorizations a
 JOIN oauth o ON o.id = a.oauth_id
 WHERE a.account_id = $1
 ORDER BY a.created DESC;
+
+-- name: GetAuthorizedOAuth :one
+SELECT
+    o.id,
+    o.name,
+    o.description,
+    a.created AS authorized_at,
+    (
+        SELECT COUNT(*)
+        FROM oauth_authorizations a2
+        WHERE a2.oauth_id = o.id
+          AND a2.account_id != $1
+    ) AS used_by,
+    o.privacy_policy,
+    ARRAY(
+        SELECT DISTINCT s2.scope
+        FROM oauth_sessions s
+        JOIN oauth_session_scopes s2 ON s2.session_id = s.id
+        WHERE s.oauth_id = o.id
+          AND s.account_id = $1
+        ORDER BY s2.scope
+    )::varchar[] AS scopes
+FROM oauth_authorizations a
+JOIN oauth o ON o.id = a.oauth_id
+WHERE a.oauth_id = $2
+  AND a.account_id = $1;
 
 -- name: GetOAuthSession :one
 SELECT * FROM oauth_sessions WHERE token = $1;
@@ -66,7 +102,7 @@ SELECT * FROM scopes WHERE name = ANY($1::varchar[]);
 SELECT scope FROM oauth_session_scopes WHERE session_id = $1;
 
 -- name: UpdateOAuth :execrows
-UPDATE oauth SET name = $2, description = $3, redirect_uris = $4 WHERE id = $1;
+UPDATE oauth SET name = $2, description = $3, redirect_uris = $4, privacy_policy = $5 WHERE id = $1;
 
 -- name: UpdateOAuthSecretWithOwner :execrows
 UPDATE oauth SET secret = $3 WHERE id = $1 AND owner = $2;
@@ -79,6 +115,9 @@ DELETE FROM oauth_sessions WHERE token = $1;
 
 -- name: HowManyOAuthSessions :one
 SELECT COUNT(*) FROM oauth_sessions WHERE oauth_id = $1;
+
+-- name: HowManyOAuthAuthorizations :one
+SELECT COUNT(*) FROM oauth_authorizations WHERE oauth_id = $1;
 
 -- name: ChangeOAuthPfp :execrows
 INSERT INTO oauth_pfps (oauth_id, pfp, mime)

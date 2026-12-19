@@ -105,8 +105,12 @@ func authorize(c fiber.Ctx, account helpers.AuthedAccount) error {
 	}
 	req.UserID = strconv.FormatInt(account.Account.ID, 10)
 
-	if _, err := resolveScopes(c.Context(), db, req.Scope); err != nil {
+	scopes, err := resolveScopes(c.Context(), db, req.Scope)
+	if err != nil {
 		return authorizeError(c, err)
+	}
+	if scopes == nil {
+		scopes = []string{}
 	}
 
 	ti, err := srv.GetAuthorizeToken(c.Context(), req)
@@ -122,6 +126,7 @@ func authorize(c fiber.Ctx, account helpers.AuthedAccount) error {
 	_, err = db.CreateOAuthAuthorization(c.Context(), database.CreateOAuthAuthorizationParams{
 		OauthID:   clientID,
 		AccountID: account.Account.ID,
+		Scopes:    scopes,
 	})
 	if err != nil {
 		return apiutil.HandleError(c, err)

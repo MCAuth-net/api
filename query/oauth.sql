@@ -19,10 +19,25 @@ VALUES (
 RETURNING id;
 
 -- name: CreateOAuthAuthorization :execrows
+WITH deleted_sessions AS (
+    DELETE FROM oauth_sessions AS s
+    WHERE s.oauth_id = $1
+      AND s.account_id = $2
+)
 INSERT INTO oauth_authorizations (oauth_id, account_id, scopes)
 VALUES ($1, $2, $3)
 ON CONFLICT (oauth_id, account_id)
 DO UPDATE SET created = NOW(), scopes = EXCLUDED.scopes;
+
+-- name: DeleteOAuthAuthorization :execrows
+WITH deleted_sessions AS (
+    DELETE FROM oauth_sessions AS s
+    WHERE s.oauth_id = $1
+      AND s.account_id = $2
+)
+DELETE FROM oauth_authorizations AS a
+WHERE a.oauth_id = $1
+  AND a.account_id = $2;
 
 -- name: AddOAuthSessionScopes :copyfrom
 INSERT INTO oauth_session_scopes (session_id, scope)

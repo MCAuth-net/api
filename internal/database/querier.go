@@ -25,6 +25,7 @@ type Querier interface {
 	CreateOAuthSession(ctx context.Context, arg CreateOAuthSessionParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (pgtype.Timestamptz, error)
 	DeleteAccount(ctx context.Context, id int64) (int64, error)
+	DeleteOAuthAuthorization(ctx context.Context, arg DeleteOAuthAuthorizationParams) (int64, error)
 	DeleteOAuthWithOwner(ctx context.Context, arg DeleteOAuthWithOwnerParams) (int64, error)
 	DeleteSession(ctx context.Context, arg DeleteSessionParams) (int64, error)
 	DeleteSessions(ctx context.Context, arg DeleteSessionsParams) (int64, error)

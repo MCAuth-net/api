@@ -8,6 +8,34 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+type DeauthorizeClientRequest struct {
+	ID int64 `json:"id"`
+}
+
+func DeauthorizeClient(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
+	body, err := apiutil.ParseBody[DeauthorizeClientRequest](c)
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	if body.ID == 0 {
+		return helpers.WrongBody(c)
+	}
+
+	ctx, cancel := apiutil.GetContext()
+	defer cancel()
+
+	_, err = queries.DeleteOAuthAuthorization(ctx, database.DeleteOAuthAuthorizationParams{
+		OauthID:   body.ID,
+		AccountID: account.Account.ID,
+	})
+	if err != nil {
+		return apiutil.HandleError(c, err)
+	}
+
+	return helpers.SendNoError(c)
+}
+
 func ListAuthorizedClients(c fiber.Ctx, account helpers.AuthedAccount, queries *database.Queries) error {
 	ctx, cancel := apiutil.GetContext()
 	defer cancel()

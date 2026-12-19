@@ -266,6 +266,9 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 				fiber.MethodGet: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 					return client.ListAuthorizedClients(c, account, queries)
 				}),
+				fiber.MethodDelete: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+					return client.DeauthorizeClient(c, account, queries)
+				}),
 			},
 		},
 		"auth": fiber.Map{

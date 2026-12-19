@@ -75,6 +75,11 @@ func (q *Queries) CreateOAuth(ctx context.Context, arg CreateOAuthParams) (int64
 }
 
 const createOAuthAuthorization = `-- name: CreateOAuthAuthorization :execrows
+WITH deleted_sessions AS (
+    DELETE FROM oauth_sessions AS s
+    WHERE s.oauth_id = $1
+      AND s.account_id = $2
+)
 INSERT INTO oauth_authorizations (oauth_id, account_id, scopes)
 VALUES ($1, $2, $3)
 ON CONFLICT (oauth_id, account_id)
@@ -116,6 +121,30 @@ func (q *Queries) CreateOAuthSession(ctx context.Context, arg CreateOAuthSession
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const deleteOAuthAuthorization = `-- name: DeleteOAuthAuthorization :execrows
+WITH deleted_sessions AS (
+    DELETE FROM oauth_sessions AS s
+    WHERE s.oauth_id = $1
+      AND s.account_id = $2
+)
+DELETE FROM oauth_authorizations AS a
+WHERE a.oauth_id = $1
+  AND a.account_id = $2
+`
+
+type DeleteOAuthAuthorizationParams struct {
+	OauthID   int64 `json:"oauth_id"`
+	AccountID int64 `json:"account_id"`
+}
+
+func (q *Queries) DeleteOAuthAuthorization(ctx context.Context, arg DeleteOAuthAuthorizationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOAuthAuthorization, arg.OauthID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteOAuthWithOwner = `-- name: DeleteOAuthWithOwner :execrows

@@ -169,6 +169,7 @@ SELECT
     o.id,
     o.name,
     o.description,
+    o.created,
     a.created AS authorized_at,
     (
         SELECT COUNT(*)
@@ -193,6 +194,7 @@ type GetAuthorizedOAuthRow struct {
 	ID            int64              `json:"id"`
 	Name          pgtype.Text        `json:"name"`
 	Description   pgtype.Text        `json:"description"`
+	Created       pgtype.Timestamptz `json:"created"`
 	AuthorizedAt  pgtype.Timestamptz `json:"authorized_at"`
 	UsedBy        int64              `json:"used_by"`
 	PrivacyPolicy pgtype.Text        `json:"privacy_policy"`
@@ -206,6 +208,7 @@ func (q *Queries) GetAuthorizedOAuth(ctx context.Context, arg GetAuthorizedOAuth
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.Created,
 		&i.AuthorizedAt,
 		&i.UsedBy,
 		&i.PrivacyPolicy,
@@ -219,6 +222,7 @@ SELECT
     o.id,
     o.name,
     o.description,
+    o.created,
     a.created AS authorized_at,
     (
         SELECT COUNT(*)
@@ -238,6 +242,7 @@ type GetAuthorizedOAuthsRow struct {
 	ID            int64              `json:"id"`
 	Name          pgtype.Text        `json:"name"`
 	Description   pgtype.Text        `json:"description"`
+	Created       pgtype.Timestamptz `json:"created"`
 	AuthorizedAt  pgtype.Timestamptz `json:"authorized_at"`
 	UsedBy        int64              `json:"used_by"`
 	PrivacyPolicy pgtype.Text        `json:"privacy_policy"`
@@ -257,6 +262,7 @@ func (q *Queries) GetAuthorizedOAuths(ctx context.Context, accountID int64) ([]G
 			&i.ID,
 			&i.Name,
 			&i.Description,
+			&i.Created,
 			&i.AuthorizedAt,
 			&i.UsedBy,
 			&i.PrivacyPolicy,

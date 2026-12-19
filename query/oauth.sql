@@ -60,6 +60,7 @@ SELECT
     o.id,
     o.name,
     o.description,
+    o.created,
     a.created AS authorized_at,
     (
         SELECT COUNT(*)
@@ -79,6 +80,7 @@ SELECT
     o.id,
     o.name,
     o.description,
+    o.created,
     a.created AS authorized_at,
     (
         SELECT COUNT(*)

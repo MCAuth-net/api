@@ -62,6 +62,7 @@ func ListAuthorizedClients(c fiber.Ctx, account helpers.AuthedAccount, queries *
 			"id":             client.ID,
 			"name":           client.Name.String,
 			"description":    client.Description.String,
+			"created":        client.Created,
 			"authorized_at":  authorizedAt,
 			"used_by":        client.UsedBy,
 			"privacy_policy": client.PrivacyPolicy,

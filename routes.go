@@ -250,6 +250,11 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 					return client.ReadClient(c, queries)
 				},
 			},
+			"report": fiber.Map{
+				fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+					return client.ReportClient(c, account, queries)
+				}),
+			},
 		},
 		"clients": fiber.Map{
 			apiutil.Limiter: limiter.New(limiter.Config{
@@ -268,6 +273,11 @@ func getRoutes(rdb *redis.Client, queries *database.Queries, store fiber.Storage
 				}),
 				fiber.MethodDelete: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
 					return client.DeauthorizeClient(c, account, queries)
+				}),
+			},
+			"report": fiber.Map{
+				fiber.MethodPost: helpers.Map(func(c fiber.Ctx, account helpers.AuthedAccount) error {
+					return client.ReportClient(c, account, queries)
 				}),
 			},
 		},
